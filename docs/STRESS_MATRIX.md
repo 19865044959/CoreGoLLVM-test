@@ -48,6 +48,10 @@
 | w06_byval_param_addr_escape | P0 | L17, L18 |  | 60 | 32 |
 | w07_goroutine_army_scan | P0 | L04, L17, L18 |  | 60 | 8 |
 | w08_chan_large_value_close | P1 | L02, L13, L18 |  | 60 | 32 |
+| w09_heap_zero_elim | P0 | L05, L18, L17 |  | 60 | 32 |
+| w10_wb_addr_obfuscation | P0 | L18, L07, L17 |  | 60 | 32 |
+| w11_stdlib_reflect_pipeline | P1 | L06, L16, L05 | reflect, templates | 60 | 8 |
+| w12_giant_select | P1 | L02, L17, L11 |  | 60 | 8 |
 | x01_aggregate_statepoint | P0 | L17, L05 |  | 60 | 16 |
 | x02_localarray_liveness | P0 | L17, L11 |  | 60 | 16 |
 | x03_namedret_defer_rvo | P1 | L17, L04 |  | 60 | 16 |
@@ -83,22 +87,22 @@
 ## 覆盖维度计数
 
 - L01: 4
-- L02: 11
+- L02: 12
 - L03: 2
 - L04: 20
-- L05: 24
-- L06: 6
-- L07: 2
+- L05: 26
+- L06: 7
+- L07: 3
 - L08: 1
 - L09: 4
 - L10: 1
-- L11: 10
+- L11: 11
 - L12: 1
 - L13: 12
 - L14: 1
-- L16: 2
-- L17: 52
-- L18: 33
+- L16: 3
+- L17: 55
+- L18: 35
 - L19: 8
 
-共 75 个 stress 场景。
+共 79 个 stress 场景。

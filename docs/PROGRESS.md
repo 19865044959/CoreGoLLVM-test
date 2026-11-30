@@ -92,6 +92,12 @@
 - 第二批 u04–u12（补未覆盖维度：L07 unsafe 零拷贝、syscall/IO、Pool 身份复用、goroutine 生成/退出、panic×栈、栈收缩、多代配置、timer 堆 sift、map 生长搬迁）：
   固定轮数 16/16（含共存）、`-race` 12/12 全绿；**30 场景 × 60s × 3 soak profile 全绿**（`/tmp/stress_30_60s.log`）。
 
+## stress w 系列扩展（w09–w12，直指 pass，完成）
+
+- 依据 `docs/research/stress_batch7_design.md`：直指 gollvm 报告 §1.2 里 pass 的生效条件。
+- 4 场景：w09 堆零初始化消除（GoHeapObjAccess/GoCallocize/GoReplaceZeroAllocs）、w10 写屏障地址混淆（GoRemoveStackWriteBarriers）、w11 stdlib 深度管线（reflect/fmt/sort/template/regexp/json）、w12 512 路巨型 select（生成器 `tools/gen_select_cases.py`）。
+- 验证：w 系列（12 个）固定轮数 22/22（含其他匹配）、3s soak+window 全绿、`-race` 全绿；**79 场景 window 3s 全量 sweep 全绿**。
+
 ## stress w 系列（w01–w08，机制级边界，完成）
 
 - 依据 `docs/research/stress_batch6_design.md`：z 系列无命中后的再审视——不是"类"没覆盖，而是若干编译机制的**具体边界**从未压到。

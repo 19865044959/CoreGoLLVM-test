@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **75 个场景**（s/n/u/x/g/y/z + w01–w08 机制级边界），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **79 个场景**（s/n/u/x/g/y/z + w01–w12 机制级边界），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -30,7 +30,7 @@ x 系列 profile（穷举/判定强化，见 `docs/research/stress_extreme_surve
 
 - 场景内部要求：阶段化、持续不变量、心跳/watchdog、指标只记录不断言、结束 quiesce + goroutine 基线。
 
-## 场景目录（75 个）
+## 场景目录（79 个）
 
 ### s01_service_soak — 进程内服务（P1，L02/05/06/17/18/19）
 httptest HTTP/JSON：多客户端 worker 持续请求（id/name/vals），服务端解码、求和、写 map+ring+interface 缓存（容量淘汰），阶段含 shrink（丢缓存 + FreeOSMemory）+ regrow。
@@ -356,6 +356,23 @@ goto 回边/标签/switch fallthrough 构成不可约区域，混合类型局部
 ### w08_chan_large_value_close — 大值 channel 关闭（P1，L02/13/18）
 缓冲/多路 select/无缓冲三种 chan 存 >128B 消息（指针 slices/string）；关闭协议 stop→等 sender→close→排空（race-free，`-race` 干净）；另做确定性 send-after-close 探针；缓冲中未消费大值跨 GC 校验。
 **测**：channel 缓冲的大值指针扫描与关闭后排空。
+
+
+### w09_heap_zero_elim — 堆零初始化消除（P0，L05/18/17）
+直指 GoHeapObjAccess/GoCallocize/GoReplaceZeroAllocs：A 条件部分初始化后立即 GC（未写字段必须为零）→ 再写其余；B 大 makeslice 空写立即 GC（calloc 化后全零）；C 大结构体数组删除/重填；D zerobase/cap 区域；E 互斥分支。
+**测**：零初始化被错误删除 → GC 扫到陈旧指针。
+
+### w10_wb_addr_obfuscation — 写屏障地址混淆（P0，L18/07/17）
+直指 GoRemoveStackWriteBarriers 的地址判定：8 条路径写老→新（uintptr 往返、*[8]byte 视图、嵌套字段算术、interface 拆装、slice/slab 别名、堆局部别名、栈上直写对照），每条写后 GC 回读 young canary。
+**测**：误判为栈地址 → 删除屏障 → young 被回收。
+
+### w11_stdlib_reflect_pipeline — stdlib 深度管线（P1，L06/16/05，requires reflect,templates）
+递归树（深度 8–12）+ fmt %v/%+v、sort.Slice 捕针闭包、text/template 递归渲染、regexp、json roundtrip；每项间 GC + 全树 canary。
+**测**：被测编译器产出的 stdlib（reflect/fmt/sort/template）在指针密集数据上的正确性。
+
+### w12_giant_select — 巨型 select（P1，L02/17/11）
+`tools/gen_select_cases.py` 生成 512 路静态 select（1040 行，可重跑）；512 channel × 136B BigMsg（含指针）+ 8 producer；stop→join→逐个 close→置 nil 全排空，per-case 计数守恒。
+**测**：巨型 select 代码生成与指针 payload 生命周期。
 
 ## 运行
 
