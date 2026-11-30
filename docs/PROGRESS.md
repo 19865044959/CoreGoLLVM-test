@@ -92,6 +92,13 @@
 - 第二批 u04–u12（补未覆盖维度：L07 unsafe 零拷贝、syscall/IO、Pool 身份复用、goroutine 生成/退出、panic×栈、栈收缩、多代配置、timer 堆 sift、map 生长搬迁）：
   固定轮数 16/16（含共存）、`-race` 12/12 全绿；**30 场景 × 60s × 3 soak profile 全绿**（`/tmp/stress_30_60s.log`）。
 
+## stress w 系列（w01–w08，机制级边界，完成）
+
+- 依据 `docs/research/stress_batch6_design.md`：z 系列无命中后的再审视——不是"类"没覆盖，而是若干编译机制的**具体边界**从未压到。
+- 8 场景：w01 ABI 参数寄存器边界（按 GOARCH 精确布点，amd64 6/arm64 8）、w02 defer 按值大拷贝、w03 大值 map 桶、w04 8MB 帧栈复制、w05 goto CFG zero-point、w06 byval 参数取址逃逸、w07 2 万 goroutine 同时扫描、w08 大值 channel 关闭。
+- 自测修复（用例缺陷）：w08 早期 close/send 并发被 `-race` 正确报告为数据竞争（并用 WaitGroup Add/Wait 交错触发 hang）→ 改为 stop→等 sender→close 的 race-free 协议 + 确定性 send-after-close 探针；variantMulti 改单一 manager 避免 Add/Wait 交错。
+- 验证：w 系列固定轮数 8/8（base+clobberfree）、3s soak+window 全绿、`-race` 全绿；**75 场景 window 3s 全量 sweep 全绿**；w 系列 60s × soak+window 全绿。
+
 ## stress z 系列（z01–z09，历史 UAF 生命周期类，完成）
 
 - 前序：web 检索历史 Go 编译器 UAF 案例 → `docs/research/stress_history_bugs.md`（19 条，含 go#10353/#16249/#30476/#37688/#37782/#41816/#75477/#82865/#75778/#34684/gccgo gcstack 等），识别出 B 类（生命周期）覆盖率低的五个方向；设计见 `stress_batch5_design.md`。

@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **67 个场景**（s/n/u/x/g/y + z01–z09 生命周期类），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **75 个场景**（s/n/u/x/g/y/z + w01–w08 机制级边界），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -30,7 +30,7 @@ x 系列 profile（穷举/判定强化，见 `docs/research/stress_extreme_surve
 
 - 场景内部要求：阶段化、持续不变量、心跳/watchdog、指标只记录不断言、结束 quiesce + goroutine 基线。
 
-## 场景目录（67 个）
+## 场景目录（75 个）
 
 ### s01_service_soak — 进程内服务（P1，L02/05/06/17/18/19）
 httptest HTTP/JSON：多客户端 worker 持续请求（id/name/vals），服务端解码、求和、写 map+ring+interface 缓存（容量淘汰），阶段含 shrink（丢缓存 + FreeOSMemory）+ regrow。
@@ -323,6 +323,39 @@ MakeFunc 签名 8+/12 指针参数（强制寄存器传播/溢出）；回调内
 ### z09_init_time_stackgrowth — init 期栈增长（P1，L12/17/13）
 三个 init：大帧+中段深递归/ mapassign 扩容与 morestack 交错 / 全局变量链顺序；main 长期读写复查。
 **测**：init 帧指针映射（go#41816）。
+
+
+### w01_abi_arg_boundary_matrix — ABI 参数边界（P0，L17/11）
+按 GOARCH 的**精确**寄存器边界布点（amd64 6 个整数寄存器 / arm64 8 个）：3–10 个 *node 参数的独立 noinline 函数各一；混合聚合拆分、string（2 word）、>128B 大 struct byval、混合返回（寄存器+goret）、值 receiver 大拷贝；每轮 seed 随机序 14 形态，callee 内 GC 后逐指针校验。
+**测**：参数寄存器↔栈溢出的边界两侧（issue1 正是 arm64-only 的此类布局差异）。
+
+### w02_defer_byval_copies — defer 按值大拷贝（P0，L17/04）
+`defer consumeBig(bv)`：**defer 时按值拷贝** 264B 含指针结构进 defer 记录（栈上）；depth 200–600 深递归 × 上千个大拷贝 defer × 递归中多次栈增长（记录被复制）× defer 内 GC；嵌套 defer / panic 展开路径。
+**测**：defer 记录中 byval 拷贝的指针扫描与栈复制（z05 只带小指针参数）。
+
+### w03_map_large_value_gc — 大值 map（P0，L13/18/05）
+`map[int64]BigVal`（value >128B、指针位分散含 slice 字段）：分片插入至 26 万项（多次桶扩容搬移）→ 遍历抽样 + GC → 删除一半 → 重插 → 全量抽样；迭代中插入与 GC 交错。
+**测**：大值类型桶位图/gcprog/typedmemmove（n02 的值是 *node）。
+
+### w04_megaframe_growth — MB 级帧（P0，L04/17/05）
+8MB 栈帧（64×128KB 常量数组拼帧，因 Go 1.24 单局部 >128KB 会挪堆）：稀疏指针（128 个，其余 nil）；进入即触发超大型 morestack、帧中部再次增长/复制、帧内 GC；多层递归后收缩。
+**测**：超大帧的栈复制与稀疏指针栈映射（现有最大 64KB）。
+
+### w05_goto_cfg_zero_point — goto 复杂 CFG（P1，L17/11）
+goto 回边/标签/switch fallthrough 构成不可约区域，混合类型局部（大指针数组/string/slice/interface），标签处 GC；每轮 seed 选路径；校验已初始化 canary 与未初始化零值。
+**测**：alloca zero point 在复杂 CFG 的调整（gollvm adjustZeroPoint 敏感形态）。
+
+### w06_byval_param_addr_escape — byval 参数取址逃逸（P0，L17/18）
+`func f(b Big) *Big { return &b }` 及内部指针/切片/值 receiver/泛型/全局/chan 七变体；finalizer+weak+脏栈；调用方返回即 GC 后经逃逸指针读全字段。
+**测**：按值参数副本必须堆化（错误保留在参数区 → 调用方返回后 UAF）。
+
+### w07_goroutine_army_scan — 海量 goroutine 扫描（P0，L04/17/18）
+2 万 goroutine（默认；STRESS_GOROUTINES）各持 32 指针局部 + 8 指针结构 + 局部数组，阻塞在各自 channel；全部就绪后连续 GC（每次扫描 2 万栈）；分段释放并逐 goroutine 校验。
+**测**：markroot 扫描规模、海量栈同时存活（u07 是短命 churn）。
+
+### w08_chan_large_value_close — 大值 channel 关闭（P1，L02/13/18）
+缓冲/多路 select/无缓冲三种 chan 存 >128B 消息（指针 slices/string）；关闭协议 stop→等 sender→close→排空（race-free，`-race` 干净）；另做确定性 send-after-close 探针；缓冲中未消费大值跨 GC 校验。
+**测**：channel 缓冲的大值指针扫描与关闭后排空。
 
 ## 运行
 
