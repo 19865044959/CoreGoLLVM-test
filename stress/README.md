@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **79 个场景**（s/n/u/x/g/y/z + w01–w12 机制级边界），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **89 个场景**（s/n/u/x/g/y/z + w01–w12 + v01–v10 goret 根因族），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -30,7 +30,7 @@ x 系列 profile（穷举/判定强化，见 `docs/research/stress_extreme_surve
 
 - 场景内部要求：阶段化、持续不变量、心跳/watchdog、指标只记录不断言、结束 quiesce + goroutine 基线。
 
-## 场景目录（79 个）
+## 场景目录（89 个）
 
 ### s01_service_soak — 进程内服务（P1，L02/05/06/17/18/19）
 httptest HTTP/JSON：多客户端 worker 持续请求（id/name/vals），服务端解码、求和、写 map+ring+interface 缓存（容量淘汰），阶段含 shrink（丢缓存 + FreeOSMemory）+ regrow。
@@ -373,6 +373,47 @@ goto 回边/标签/switch fallthrough 构成不可约区域，混合类型局部
 ### w12_giant_select — 巨型 select（P1，L02/17/11）
 `tools/gen_select_cases.py` 生成 512 路静态 select（1040 行，可重跑）；512 channel × 136B BigMsg（含指针）+ 8 producer；stop→join→逐个 close→置 nil 全排空，per-case 计数守恒。
 **测**：巨型 select 代码生成与指针 payload 生命周期。
+
+
+### v01_unnamed_multiret_slots — 未命名多返回槽（P0，L17/18）
+`return mk(), explodeWithGC(), mk()`：结果在全部表达式求值**完成后**才写槽；GC 发生在最后一个表达式内部（结果槽始终 live 但未写）。形态 A–E（指针/大结构/接口/切片混合 + 嵌套）。
+**测**：goret 修复只覆盖命名结果；未命名 + 表达式内 GC 的触发形态。
+
+### v02_namedret_prewrite_gc — 命名结果零值路径（P0，L17/18）
+函数体先 GC 再 panic/return：defer recover 内读结果必须全零（从未写入）。变体：部分分支写、部分不写。
+**测**："从未写"路径的命名结果槽（g-series 是 defer 写入后）。
+
+### v03_big_goret_lastarg_gc — 大结构 goret 回归（P0，L17）
+`return makeBig(), explodeWithGC()`：264B+ 返回槽 + GC 在最后表达式内；脏栈铺垫改帧布局。
+**测**：修复的最小回归强化。
+
+### v04_slot_reuse_unzeroed — 槽复用未清零（P0，L17/11）
+同函数两个非重叠生命周期局部共享栈槽；第二局部声明后**先 GC 再填充**——旧值残留被扫 = 命中。
+**测**：复用后未重新零化（goret 是入口未清零）。
+
+### v05_condinit_aggregate_locals — 条件初始化聚合（P0，L17/11）
+string/slice/interface/map/chan 局部仅某分支赋值，GC 在**未赋值路径**；零值必须可扫。4 种 CFG × 5 类型，8 组合全覆盖断言。
+**测**：zero-point 支配未初始化路径上的 safepoint。
+
+### v06_condinit_ptr_arrays — 条件初始化指针数组（P0，L17/11）
+[64]*node/[8][8]*node/struct 数组/[32]string 循环内反复声明（循环顶 GC+全零断言）+ 非常量下标部分初始化 + 取址不逃逸 + defer 捕获栈数组。
+**测**：栈数组零化点每轮/每路径。
+
+### v07_switch_partial_init — switch 部分初始化（P0，L17/11）
+8-case 平铺 + 32-case fallthrough 链，每 case 初始化不同字段子集、case 入口 GC；按"最后写者"复合校验。
+**测**：多分支 zero-point。
+
+### v08_inline_boundary_temps — 内联边界临时槽（P0，L17/11）
+6 个可内联函数（-m 验证内联）+ noinline 对照；参数求值内 GC、内联 ctor 结果跨 GC、链式+中间 GC、聚合字面量中途 GC、接口临时槽、同调用点复用。
+**测**：内联后参数/结果映射到调用方临时槽的扫描。
+
+### v09_loop_reinit_locals — 循环重初始化（P0，L17/11）
+循环顶 GC + 每轮重新声明的局部（互补部分赋值、条件跳过、跨迭代携带到循环外）；双循环嵌套 zero-point 支配层级。
+**测**：循环 zero-point。
+
+### v10_methodvalue_capture_slots — 方法值/捕获槽（P0，L17/06）
+264B 值 receiver 与指针 receiver 方法值（构造后 GC 再调用、与直接调用对照）；闭包单/多捕获；分支内创建+另一分支 GC 的未初始化路径；方法表达式参数半写窗口。
+**测**：方法值/闭包捕获槽未初始化路径。
 
 ## 运行
 

@@ -40,6 +40,16 @@
 | u10_multi_gen_config | P1 | L02, L18 |  | 60 | 32 |
 | u11_timer_heap_churn | P0 | L19, L04 |  | 60 | 32 |
 | u12_map_grow_stress | P0 | L13, L18 |  | 60 | 16 |
+| v01_unnamed_multiret_slots | P0 | L17, L18 |  | 60 | 16 |
+| v02_namedret_prewrite_gc | P0 | L17, L18 |  | 60 | 16 |
+| v03_big_goret_lastarg_gc | P0 | L17 |  | 60 | 16 |
+| v04_slot_reuse_unzeroed | P0 | L17, L11 |  | 60 | 16 |
+| v05_condinit_aggregate_locals | P0 | L17, L11 |  | 60 | 32 |
+| v06_condinit_ptr_arrays | P0 | L17, L11 |  | 60 | 32 |
+| v07_switch_partial_init | P0 | L17, L11 |  | 60 | 32 |
+| v08_inline_boundary_temps | P0 | L17, L11 |  | 60 | 16 |
+| v09_loop_reinit_locals | P0 | L17, L11 |  | 60 | 16 |
+| v10_methodvalue_capture_slots | P0 | L17, L06 |  | 60 | 16 |
 | w01_abi_arg_boundary_matrix | P0 | L17, L11 |  | 60 | 32 |
 | w02_defer_byval_copies | P0 | L17, L04 |  | 60 | 32 |
 | w03_map_large_value_gc | P0 | L13, L18, L05 |  | 60 | 16 |
@@ -91,18 +101,18 @@
 - L03: 2
 - L04: 20
 - L05: 26
-- L06: 7
+- L06: 8
 - L07: 3
 - L08: 1
 - L09: 4
 - L10: 1
-- L11: 11
+- L11: 17
 - L12: 1
 - L13: 12
 - L14: 1
 - L16: 3
-- L17: 55
-- L18: 35
+- L17: 65
+- L18: 37
 - L19: 8
 
-共 79 个 stress 场景。
+共 89 个 stress 场景。

@@ -92,6 +92,13 @@
 - 第二批 u04–u12（补未覆盖维度：L07 unsafe 零拷贝、syscall/IO、Pool 身份复用、goroutine 生成/退出、panic×栈、栈收缩、多代配置、timer 堆 sift、map 生长搬迁）：
   固定轮数 16/16（含共存）、`-race` 12/12 全绿；**30 场景 × 60s × 3 soak profile 全绿**（`/tmp/stress_30_60s.log`）。
 
+## stress v 系列（v01–v10，goret 根因族，完成）
+
+- 依据 `docs/research/stress_batch8_design.md`：两个已修复 issue（cel-go shrinkstack 坏指针、goret 槽未初始化）同根因——**栈映射把活指针槽标为 live 但槽未初始化**；goret 只是"结果槽"一种，本批覆盖同族其余形态。
+- 10 场景：v01 未命名多返回槽（GC 在最后表达式内）、v02 命名结果零值路径、v03 大结构 goret 回归强化、v04 槽复用未清零、v05 条件初始化聚合局部、v06 条件初始化指针数组、v07 switch 部分初始化、v08 内联边界临时槽、v09 循环重初始化、v10 方法值/捕获槽。
+- 自测修复：v07 共享帧局部 fallthrough join 校验需按"最后写者"判定（用例 bug）。
+- 验证：固定轮数 10/10（base+clobberfree）、3s soak+window 全绿、`-race` 全绿、v0（v01–v09）60s + v10 60s soak+window 全绿；**89 场景 window 3s 全量 sweep 全绿**。
+
 ## stress w 系列扩展（w09–w12，直指 pass，完成）
 
 - 依据 `docs/research/stress_batch7_design.md`：直指 gollvm 报告 §1.2 里 pass 的生效条件。
