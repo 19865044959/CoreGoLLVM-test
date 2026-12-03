@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **89 个场景**（s/n/u/x/g/y/z + w01–w12 + v01–v10 goret 根因族），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **103 个场景**（s/n/u/x/g/y/z/w/v + a01–a14 审计驱动），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -30,7 +30,7 @@ x 系列 profile（穷举/判定强化，见 `docs/research/stress_extreme_surve
 
 - 场景内部要求：阶段化、持续不变量、心跳/watchdog、指标只记录不断言、结束 quiesce + goroutine 基线。
 
-## 场景目录（89 个）
+## 场景目录（103 个）
 
 ### s01_service_soak — 进程内服务（P1，L02/05/06/17/18/19）
 httptest HTTP/JSON：多客户端 worker 持续请求（id/name/vals），服务端解码、求和、写 map+ring+interface 缓存（容量淘汰），阶段含 shrink（丢缓存 + FreeOSMemory）+ regrow。
@@ -414,6 +414,63 @@ string/slice/interface/map/chan 局部仅某分支赋值，GC 在**未赋值路�
 ### v10_methodvalue_capture_slots — 方法值/捕获槽（P0，L17/06）
 264B 值 receiver 与指针 receiver 方法值（构造后 GC 再调用、与直接调用对照）；闭包单/多捕获；分支内创建+另一分支 GC 的未初始化路径；方法表达式参数半写窗口。
 **测**：方法值/闭包捕获槽未初始化路径。
+
+
+### a01_pinner_lifecycle — Pinner（P0，L18/07）
+runtime.Pinner 全覆盖空白：Pin → 跨 GC 强读 → Unpin → finalizer 断言回收；Pin 大对象/切片/接口值；Unpin 时机矩阵。
+**测**：pin 被忽略 → 对象移动/回收后指针静默悬挂（race 查不出）。
+
+### a02_fp_abi_matrix — 浮点 ABI（P0，L17/11）
+float64 参数 1–16 边界（XMM/V 寄存器）+ float+int+ptr 混排 + 浮点聚合返回；callee 内 GC 后**位模式**校验。
+**测**：浮点寄存器/返回路径（w01 只打整数）。
+
+### a03_cgo_ptrarg_liveness — cgo 指针跨调用（P1，L09/18，cgo）
+C 瞬时读 Go 指针（不保留），另一 goroutine 调用期 GC；interface/slice 指针/`//go:noescape` 对照/KeepAlive 有无对照。
+**测**：cgo 桩参数保活（n07/x07 只打标量）。
+
+### a04_worksteal_runnable_storm — 海量一次性唤醒（P0，L04/02）
+2 万阻塞 goroutine 一次性唤醒 + 同步 GC + GOMAXPROCS 切换；半数唤醒/半数续阻塞；唤醒即深递归。
+**测**：work-stealing/调度压力（w07 分块绕开）。
+
+### a05_generic_deep_shapes — 泛型深层形态（P0，L01/17，generics）
+泛型方法（独立类型参数+指针接收者）/泛型闭包捕获/递归泛型/泛型 chan·map 字段/`v.(T)` 断言/`~[]byte|~string` 约束。
+**测**：gollvm 字典/shape 实例化最易错路径。
+
+### a06_iface_embed_itab_churn — 接口嵌入/itab（P0，L06/17）
+多层嵌入提升（含歧义）/数十类型单接口 itab churn+GC/接口↔接口矩阵/接口作 map key。
+**测**：提升错误=静默调错方法。
+
+### a07_directive_matrix — 指令形态（P0，L17/11）
+noescape（asm 声明）/nosplit/nocheckptr 各形态 × 调用点 GC；声明被信任时参数保活检测（finalizer 提前触发=FAIL）。
+**测**：指令直通前端→代码生成决策。
+
+### a08_gfree_stack_pool — gFree 尺寸复用（P1，L04/17）
+按栈深（浅/64/512/2048）分组的 goroutine 创建-退出风暴，交错复用同桶栈段；GC 穿插；weak/finalizer 断言。
+**测**：陈旧栈引用（z06 的 cgo 同族，纯 Go 路径）。
+
+### a09_atomic_ptr_chain_value — 无锁链+atomic.Value（P1，L02/07/18）
+Treiber 无锁栈（atomic.Pointer CAS 推/摘）+ atomic.Value 指针 payload；GC churn；-race 必须干净。
+**测**：无锁路径对象生命周期。
+
+### a10_signal_notify_matrix — os/signal（P1，L19/02，unix）
+Notify(SIGUSR1/2) 多 goroutine + Stop/Reset/Ignore 语义 + 信号投递期 GC；计数精确。
+**测**：gsignal→channel 投递帧扫描。
+
+### a11_math_big_pipeline — math/big（P1，L05/13）
+1024/2048-bit 链式 Mul/Exp/GCD/DivMod + 别名写 + big.Rat/float + 多 goroutine 只读；结果跨 GC 逐位复核。
+**测**：limbs []Word 指针对象（stdlib 全覆盖空白）。
+
+### a12_panic_semantics_matrix — panic 语义（P1，L17/18）
+panic(nil)（PanicNilError）/panic(*T)/大值/error + recover 断言 + 展开中 GC；panic 值在 panic 时固定；多 goroutine 并发展开。
+**测**：panic 值本身（u08 测帧、x05 测 Goexit）。
+
+### a13_slices_sortfunc_delete — slices 泛型（P2，L13/06/11）
+SortFunc([]*Big) 比较器内 GC（pdqsort 进行中）+ SortFunc([]Big) 272B 搬移 + BinarySearch/Delete/Compact/Insert/Clone。
+**测**：泛型实例化 + pdqsort 内部 unsafe（miscompile 敏感面）。
+
+### a14_tinyalloc_span_bits — tiny/大对象（P1，L05/18）
+≤16B 共享字部分释放后复用 + >32KB span 位图边界，跨 GC 内容断言。
+**测**：tiny 分配器同字复用与大对象位图边界。
 
 ## 运行
 

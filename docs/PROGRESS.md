@@ -92,6 +92,13 @@
 - 第二批 u04–u12（补未覆盖维度：L07 unsafe 零拷贝、syscall/IO、Pool 身份复用、goroutine 生成/退出、panic×栈、栈收缩、多代配置、timer 堆 sift、map 生长搬迁）：
   固定轮数 16/16（含共存）、`-race` 12/12 全绿；**30 场景 × 60s × 3 soak profile 全绿**（`/tmp/stress_30_60s.log`）。
 
+## stress a 系列（a01–a14，审计驱动，完成）
+
+- 5 个审计 Agent 按 runtime 内核/stdlib 包面/前端类型/并发调度/ABI 架构逐项核对 89 个场景 → `docs/research/audit_*.md`（每份含覆盖表+缺口候选）。
+- 交叉去重产出 14 个不重叠空白：Pinner、浮点 ABI、cgo 指针跨调用、work-stealing 风暴、泛型深层形态、接口嵌入 itab、指令矩阵、gFree 尺寸复用、无锁链/atomic.Value、os/signal、math/big、panic 语义、slices 泛型、tiny/大对象位图。
+- 自测修复（用例逻辑 bug，官方 Go 也暴露）：a02 转换表 1ulp 位模式（2^53+1ulp=+2）、a12 recover 后误判未 panic/计数变量错位/展开计数漂移（改结构不变量）、a13 nil 顺序检查逻辑写反 ×2、Insert 共享底层数组需先捕获指针、sort 与 final 的 off 错位 ×2、a08 每轮下限过严。
+- 验证：a 系列固定轮数 14/14（base+clobberfree）、3s soak+window、`-race` 全绿；u11 在 window 下有一次偶发 watchdog 停顿（10/10 复跑通过，判定为偶发非缺陷）。
+
 ## stress v 系列（v01–v10，goret 根因族，完成）
 
 - 依据 `docs/research/stress_batch8_design.md`：两个已修复 issue（cel-go shrinkstack 坏指针、goret 槽未初始化）同根因——**栈映射把活指针槽标为 live 但槽未初始化**；goret 只是"结果槽"一种，本批覆盖同族其余形态。

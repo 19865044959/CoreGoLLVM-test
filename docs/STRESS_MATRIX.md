@@ -4,6 +4,20 @@
 
 | 场景 | 优先级 | 覆盖维度 | requires | 默认时长 | max_workers |
 |---|---|---|---|---:|---:|
+| a01_pinner_lifecycle | P0 | L18, L07 |  | 60 | 32 |
+| a02_fp_abi_matrix | P0 | L17, L11 |  | 60 | 32 |
+| a03_cgo_ptrarg_liveness | P1 | L09, L18 | cgo | 60 | 32 |
+| a04_worksteal_runnable_storm | P0 | L04, L02 |  | 60 | 8 |
+| a05_generic_deep_shapes | P0 | L01, L17 | generics | 60 | 16 |
+| a06_iface_embed_itab_churn | P0 | L06, L17 |  | 60 | 16 |
+| a07_directive_matrix | P0 | L17, L11 | asm, amd64 | 60 | 8 |
+| a08_gfree_stack_pool | P1 | L04, L17 |  | 60 | 16 |
+| a09_atomic_ptr_chain_value | P1 | L02, L07, L18 |  | 60 | 16 |
+| a10_signal_notify_matrix | P1 | L19, L02 | unix | 60 | 8 |
+| a11_math_big_pipeline | P1 | L05, L13 |  | 60 | 8 |
+| a12_panic_semantics_matrix | P1 | L17, L18 |  | 60 | 8 |
+| a13_slices_sortfunc_delete | P2 | L13, L06, L11 |  | 60 | 8 |
+| a14_tinyalloc_span_bits | P1 | L05, L18 |  | 60 | 16 |
 | g01_goret_dirty_slot | P0 | L17, L18 |  | 60 | 16 |
 | g02_shrink_badpointer | P0 | L04, L17, L18 |  | 60 | 8 |
 | g03_goret_via_defer | P1 | L17 |  | 60 | 16 |
@@ -96,23 +110,23 @@
 
 ## 覆盖维度计数
 
-- L01: 4
-- L02: 12
+- L01: 5
+- L02: 15
 - L03: 2
-- L04: 20
-- L05: 26
-- L06: 8
-- L07: 3
+- L04: 22
+- L05: 28
+- L06: 10
+- L07: 5
 - L08: 1
-- L09: 4
+- L09: 5
 - L10: 1
-- L11: 17
+- L11: 20
 - L12: 1
-- L13: 12
+- L13: 14
 - L14: 1
 - L16: 3
-- L17: 65
-- L18: 37
-- L19: 8
+- L17: 71
+- L18: 42
+- L19: 9
 
-共 89 个 stress 场景。
+共 103 个 stress 场景。
