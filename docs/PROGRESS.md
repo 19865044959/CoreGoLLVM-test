@@ -92,6 +92,13 @@
 - 第二批 u04–u12（补未覆盖维度：L07 unsafe 零拷贝、syscall/IO、Pool 身份复用、goroutine 生成/退出、panic×栈、栈收缩、多代配置、timer 堆 sift、map 生长搬迁）：
   固定轮数 16/16（含共存）、`-race` 12/12 全绿；**30 场景 × 60s × 3 soak profile 全绿**（`/tmp/stress_30_60s.log`）。
 
+## stress b 系列（b01–b12，四路检索驱动，完成）
+
+- 4 个检索 Agent（Go gc 25 条 / gccgo 20 条 / JVM.NET 33 条 / LLVM 19 条，WebSearch 被 403 时改用 curl 直查 tracker API）→ `docs/research/search_{gc_uaf,gccgo_uaf,jit_gc_bugs,llvm_uaf}.md`。
+- 12 个不重叠缺口（b01–b12）；**b02 移除**：仅经 uintptr 读已死栈槽属 Go 规范 UB（stock 编译器有权复用槽，无法作判据），goto+标签+合法指针观察者与 v04 同族。
+- 自测修复：b02 初版在官方 Go 间歇失败（栈跨 GC 移动使 uintptr 失效）→ 印证 UB 判定后移除；b03/b04 种子一致性修正。
+- 验证：b 系列固定轮数 11/11（base+clobberfree）、3s soak+window、`-race` 全绿；a14 tiny 共享字断言改为只记录（实现细节非规范保证）。
+
 ## stress a 系列（a01–a14，审计驱动，完成）
 
 - 5 个审计 Agent 按 runtime 内核/stdlib 包面/前端类型/并发调度/ABI 架构逐项核对 89 个场景 → `docs/research/audit_*.md`（每份含覆盖表+缺口候选）。

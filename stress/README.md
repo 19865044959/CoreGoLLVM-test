@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **103 个场景**（s/n/u/x/g/y/z/w/v + a01–a14 审计驱动），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **114 个场景**（s/n/u/x/g/y/z/w/v/a + b01–b12 检索驱动），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -30,7 +30,7 @@ x 系列 profile（穷举/判定强化，见 `docs/research/stress_extreme_surve
 
 - 场景内部要求：阶段化、持续不变量、心跳/watchdog、指标只记录不断言、结束 quiesce + goroutine 基线。
 
-## 场景目录（103 个）
+## 场景目录（114 个）
 
 ### s01_service_soak — 进程内服务（P1，L02/05/06/17/18/19）
 httptest HTTP/JSON：多客户端 worker 持续请求（id/name/vals），服务端解码、求和、写 map+ring+interface 缓存（容量淘汰），阶段含 shrink（丢缓存 + FreeOSMemory）+ regrow。
@@ -471,6 +471,43 @@ SortFunc([]*Big) 比较器内 GC（pdqsort 进行中）+ SortFunc([]Big) 272B �
 ### a14_tinyalloc_span_bits — tiny/大对象（P1，L05/18）
 ≤16B 共享字部分释放后复用 + >32KB span 位图边界，跨 GC 内容断言。
 **测**：tiny 分配器同字复用与大对象位图边界。
+
+
+### b01_llvm_lifetime_restart — lifetime 重启（P0，L17/11）
+循环/兄弟作用域内同一 alloca 块二次 lifetime.start（LLVM StackColoring 只认第一次）；recorder 跨轮保留指针；三帧尺寸+变帧深。
+**测**：LLVM 栈着色错并（PR15707/#57725，gollvm 后端直连面）。
+
+### b02 已移除 — DSE×uintptr 属 Go 规范 UB，无法作判据（#241287）。
+
+### b03_llvm_itab_load_hoist — itab 提升（P1，L17/06/11）
+循环双接口局部交替装箱不同实现，每轮校验方法返回（LICM 提 itab 越过 lifetime → 调错实现，#235544）。
+
+### b04_llvm_musttail_byval_dse — 尾调用 byval（P1，L17/11）
+接口/方法值/表达式 wrapper 传 264B 含指针值，callee 首行 GC 全字段校验（DSE 删 byval temp 拷贝，#56435）。
+
+### b05_llvm_mem2reg_phi — mem2reg phi（P1，L17/11）
+12 标量/指针局部 × 分支 phi/循环 phi/嵌套分支，join 后 GC 按分支独立期望校验（#191909/#224617）。
+
+### b06_gccgo_defer_closure_store — defer 闭包 store（P0，L17/11）
+ok/flag/phase/指针存根仅被 defer 闭包读（普通路径不读），-O1/-O2 删 store → defer 读脏值（gofrontend afac7d7b）。
+
+### b07_gccgo_direct_iface — direct interface（P0，L17/06，reflect）
+struct{*N}/chan/map/func/struct{string} 直存接口 data word + itab 派发 + reflect.Method 签名校验（go#52870）。
+
+### b08_gccgo_receiver_snapshot — defer receiver 快照（P1，L17/06）
+`defer r.M(k)` 后重赋值 r → 执行期必须用语句期 receiver（528B 值/指针/方法表达式/方法值，gofrontend 4bdff733）。
+
+### b09_gc_hiter_map_iter — map 迭代器 hiter（P0，L13/17/18）
+迭代体首行分配+GC、迭代+写并存、迭代中 delete、嵌套迭代、收集 k/v 后 GC（go#9384/#20029）。
+
+### b10_gc_struct_copy_wb — 整结构拷贝 WB（P0，L18/17）
+`*dst = *src`（栈→堆/老→新，512B 含指针）漏写屏障 → zombie（go#71228，1.22/1.23 backport）。
+
+### b11_gc_prove_ptr_rewrite — prove 指针重写（P0，L17/11）
+`&t[i*j-1]` 被消边界检查重写为 `&t[i*j]`，GC 落在中间；五形态恒界内（go#71932）。
+
+### b12_gc_atomic_result_reg — atomic 结果寄存器（P0，L02/07/18）
+Swap/Load/CAS 重试/atomic.Value 结果仅存寄存器 → 紧循环 GC 窗口（.NET#133843 迁移）。
 
 ## 运行
 

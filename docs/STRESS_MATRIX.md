@@ -18,6 +18,18 @@
 | a12_panic_semantics_matrix | P1 | L17, L18 |  | 60 | 8 |
 | a13_slices_sortfunc_delete | P2 | L13, L06, L11 |  | 60 | 8 |
 | a14_tinyalloc_span_bits | P1 | L05, L18 |  | 60 | 16 |
+| b01_llvm_lifetime_restart | P0 | L17, L11 |  | 60 | 32 |
+| b02_llvm_dse_lifetime_goto | P0 | L17, L11 |  | 60 | 32 |
+| b03_llvm_itab_load_hoist | P1 | L17, L06, L11 |  | 60 | 32 |
+| b04_llvm_musttail_byval_dse | P1 | L17, L11 |  | 60 | 32 |
+| b05_llvm_mem2reg_phi | P1 | L17, L11 |  | 60 | 16 |
+| b06_gccgo_defer_closure_store | P0 | L17, L11 |  | 60 | 16 |
+| b07_gccgo_direct_iface | P0 | L17, L06 | reflect | 60 | 16 |
+| b08_gccgo_receiver_snapshot | P1 | L17, L06 |  | 60 | 16 |
+| b09_gc_hiter_map_iter | P0 | L13, L17, L18 |  | 60 | 16 |
+| b10_gc_struct_copy_wb | P0 | L18, L17 | reflect | 60 | 32 |
+| b11_gc_prove_ptr_rewrite | P0 | L17, L11 |  | 60 | 8 |
+| b12_gc_atomic_result_reg | P0 | L02, L07, L18 | reflect | 60 | 16 |
 | g01_goret_dirty_slot | P0 | L17, L18 |  | 60 | 16 |
 | g02_shrink_badpointer | P0 | L04, L17, L18 |  | 60 | 8 |
 | g03_goret_via_defer | P1 | L17 |  | 60 | 16 |
@@ -111,22 +123,22 @@
 ## 覆盖维度计数
 
 - L01: 5
-- L02: 15
+- L02: 16
 - L03: 2
 - L04: 22
 - L05: 28
-- L06: 10
-- L07: 5
+- L06: 13
+- L07: 6
 - L08: 1
 - L09: 5
 - L10: 1
-- L11: 20
+- L11: 27
 - L12: 1
-- L13: 14
+- L13: 15
 - L14: 1
 - L16: 3
-- L17: 71
-- L18: 42
+- L17: 82
+- L18: 45
 - L19: 9
 
-共 103 个 stress 场景。
+共 115 个 stress 场景。
