@@ -30,6 +30,18 @@
 | b10_gc_struct_copy_wb | P0 | L18, L17 | reflect | 60 | 32 |
 | b11_gc_prove_ptr_rewrite | P0 | L17, L11 |  | 60 | 8 |
 | b12_gc_atomic_result_reg | P0 | L02, L07, L18 | reflect | 60 | 16 |
+| c01_llvm_ptr_equality | P0 | L17, L11 |  | 60 | 32 |
+| c02_llvm_init_sink_safepoint | P0 | L17, L11 |  | 60 | 32 |
+| c03_llvm_wide_store_slot | P1 | L17, L11 |  | 60 | 32 |
+| c04_llvm_jumptable_stackmap | P1 | L17, L11 |  | 60 | 32 |
+| c05_llvm_loopcarry_escaped | P1 | L17, L11 |  | 60 | 32 |
+| c06_gc_cas_retry_reg | P0 | L02, L07, L18 | reflect | 60 | 16 |
+| c07_gc_devirt_stale_type | P1 | L06, L17 |  | 60 | 16 |
+| c08_gc_esc_selfassign | P0 | L11, L17 |  | 60 | 16 |
+| c09_gc_wb_flag_window | P1 | L18, L17 |  | 60 | 32 |
+| c10_gc_append_selfalias | P1 | L13, L17 |  | 60 | 16 |
+| c11_gccgo_wb_dirtyslot | P0 | L18, L17 |  | 60 | 16 |
+| c12_gccgo_syscall_block_scan | P0 | L04, L17, L19 | unix | 60 | 8 |
 | g01_goret_dirty_slot | P0 | L17, L18 |  | 60 | 16 |
 | g02_shrink_badpointer | P0 | L04, L17, L18 |  | 60 | 8 |
 | g03_goret_via_defer | P1 | L17 |  | 60 | 16 |
@@ -123,22 +135,22 @@
 ## 覆盖维度计数
 
 - L01: 5
-- L02: 16
+- L02: 17
 - L03: 2
-- L04: 22
+- L04: 23
 - L05: 28
-- L06: 13
-- L07: 6
+- L06: 14
+- L07: 7
 - L08: 1
 - L09: 5
 - L10: 1
-- L11: 27
+- L11: 33
 - L12: 1
-- L13: 15
+- L13: 16
 - L14: 1
 - L16: 3
-- L17: 82
-- L18: 45
-- L19: 9
+- L17: 93
+- L18: 48
+- L19: 10
 
-共 115 个 stress 场景。
+共 127 个 stress 场景。

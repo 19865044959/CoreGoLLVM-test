@@ -1,6 +1,6 @@
 # stress —— 长跑压测层
 
-与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **114 个场景**（s/n/u/x/g/y/z/w/v/a + b01–b12 检索驱动），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
+与 `cases/` 的 19 维语义用例并列的**长跑层**，不占 19 维配额。当前 **126 个场景**（s/n/u/x/g/y/z/w/v/a/b + c01–c12 第九批检索驱动），全部通过官方 Go 1.24.1 固定轮数 + soak 验证；s01–s06 另有 1h 基线。**u 系列专打 UAF**：canary magic + finalizer 探针 + clobberfree，让任何漏标当场现形。
 
 ## 约定
 
@@ -477,7 +477,8 @@ SortFunc([]*Big) 比较器内 GC（pdqsort 进行中）+ SortFunc([]Big) 272B �
 循环/兄弟作用域内同一 alloca 块二次 lifetime.start（LLVM StackColoring 只认第一次）；recorder 跨轮保留指针；三帧尺寸+变帧深。
 **测**：LLVM 栈着色错并（PR15707/#57725，gollvm 后端直连面）。
 
-### b02 已移除 — DSE×uintptr 属 Go 规范 UB，无法作判据（#241287）。
+### b02_llvm_dse_lifetime_goto — DSE/lifetime 删活存（P0，L17/11）
+goto 回跳 + 标签在 cleanup 前 + 取址经全局 + 显式 GC + 尾校验（#241287/#99887；合法化恢复：keep 根锚 + pinStack 钉栈，**CoreGo 上确定性命中**）。
 
 ### b03_llvm_itab_load_hoist — itab 提升（P1，L17/06/11）
 循环双接口局部交替装箱不同实现，每轮校验方法返回（LICM 提 itab 越过 lifetime → 调错实现，#235544）。
@@ -507,7 +508,44 @@ struct{*N}/chan/map/func/struct{string} 直存接口 data word + itab 派发 + r
 `&t[i*j-1]` 被消边界检查重写为 `&t[i*j]`，GC 落在中间；五形态恒界内（go#71932）。
 
 ### b12_gc_atomic_result_reg — atomic 结果寄存器（P0，L02/07/18）
-Swap/Load/CAS 重试/atomic.Value 结果仅存寄存器 → 紧循环 GC 窗口（.NET#133843 迁移）。
+Swap/Load/CAS 重试/atomic.Value 结果仅存寄存器 → 紧循环 GC 窗口（.NET#133843 迁移，**CoreGo 上确定性命中**）。
+
+
+### c01_llvm_ptr_equality — 栈槽合并×指针相等（P0，L17/11）
+同帧并存数组地址必不等断言 + 递归分支地址矩阵 + keep 根锚（#45725/#57725，rust#107975 用 LLVM 15.0.7 复现；uintptr 只做同帧数值比较，不做跨 GC 解引用）。
+
+### c02_llvm_init_sink_safepoint — 初始化下沉×GC 点（P0，L17/11）
+单路径显式零化 + 紧邻 GC + 读回（.NET#133754 + #241287 同面，**b02 命中根因的机制面延续**；实测教训：两分支"全写"形态官方删显式零化，作废）。
+
+### c03_llvm_wide_store_slot — 宽存储跨槽（P1，L17/11）
+指针数组×标量相邻 + 栈→栈整拷含指针 + slice 头半写窗口（.NET#138484/#135523）。
+
+### c04_llvm_jumptable_stackmap — 跳转表 pcdata（P1，L17/11）
+密集 64-case 跳转表 × 每 case 入口 GC + 深帧/嵌套 switch 目标（SpiderMonkey#825966）。
+
+### c05_llvm_loopcarry_escaped — 循环出口后使用（P1，L17/11）
+循环内栈对象地址出循环 + 出口后读 + GC（#233212 LCSSA×MSSA，**b02 同族形状变体**）。
+
+### c06_gc_cas_retry_reg — CAS 重试寄存器窗口（P0，L02/07/18，reflect）
+CAS 失败重试 comparand 跨 GC + Treiber 链 + Swap/Load 立即 GC（.NET#135525，**b12 命中面纵深**）。
+
+### c07_gc_devirt_stale_type — devirt 陈旧类型（P1，L06/17）
+接口 chan/select 重赋值 + 多赋值 + 死分支后派发 must 按当前类型（go#43292/#78404）。
+
+### c08_gc_esc_selfassign — 逃逸 self-assign retarget（P0，L11/17）
+`b.buf=b.buf[:]` self-assign + 闭包 retarget → global（go#83504，官方已修；CoreGo 前端独立逃逸分析面）。
+
+### c09_gc_wb_flag_window — WB 标志抢占窗口（P1，L18/17）
+老→young 紧循环 WB 写 + 抢占频繁 + GC 风暴（go#83238；官方 amd64 免疫，CoreGo 拆指令差分面）。
+
+### c10_gc_append_selfalias — append 自别名（P1，L13/17）
+目标=自身元素 append + 跨元素展开 + 字段地址不别名断言（go#83501/#81612）。
+
+### c11_gccgo_wb_dirtyslot — gccgo WB×脏槽（P0，L18/17）
+脏栈铺垫 + 部分初始化首写即 WB + GC（gofrontend 前端 WB 独立实现面，gcc-patches 2019-08-16）。
+
+### c12_gccgo_syscall_block_scan — syscall 阻塞扫描（P0，L04/17/19，unix）
+深帧持针 + raw read 长阻塞 + GC 风暴 + 唤醒逐层校验（gofrontend 信号展开扫描通路）。
 
 ## 运行
 
